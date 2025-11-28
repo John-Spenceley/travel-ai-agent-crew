@@ -1,10 +1,14 @@
 import uvicorn
 import asyncio
 import logging
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Optional, Annotated
-from models.model import FlightRequest, HotelRequest, ItineraryRequest, AIResponse, WorkflowType
+from typing import Optional, Annotated, List, Dict, Any
+
+from pydantic import BaseModel, Field
+
+from helpers.clustering import cluster_itinerary
+from models.model import FlightRequest, HotelRequest, ItineraryRequest, AIResponse, WorkflowType, ClusterRequest
 from services.serp import SerpAPIService
 from services.crew import CrewAIService
 from dotenv import load_dotenv
@@ -176,6 +180,27 @@ async def get_itinerary(
         logger.exception(f"Itinerary generation error: {str(e)}")
         raise HTTPException(
             status_code=500, detail=f"Itinerary generation error: {str(e)}")
+
+
+router = APIRouter(prefix="/optimize", tags=["optimize"])
+app.include_router(router)
+
+@router.post("/cluster")
+def optimize_cluster(req: ClusterRequest) -> Dict[str, Any]:
+    if not req.pois:
+        raise HTTPException(status_code=400, detail="No POIs provided.")
+    try:
+        plan = cluster_itinerary(
+            pois=[p.model_dump() for p in req.pois],
+            hotel=req.hotel.model_dump() if req.hotel else None,
+            radius_km=req.radius_km,
+            start_time=req.start_time,
+            end_time=req.end_time,
+            transport_mode=req.transport_mode
+        )
+        return {"days": plan, "radius_km": req.radius_km}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     logger.info("Starting Travel Planning API server")

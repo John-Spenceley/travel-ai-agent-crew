@@ -84,3 +84,24 @@ class AIResponse(BaseModel):
     ai_flight_recommendation: str = ""
     ai_hotel_recommendation: str = ""
     itinerary: str = ""
+
+
+class POI(BaseModel):
+    title: str
+    lat: float
+    lng: float
+    duration_min: int = Field(default=60)
+    category: Optional[str] = None
+
+class Hotel(BaseModel):
+    name: str
+    lat: float
+    lng: float
+
+class ClusterRequest(BaseModel):
+    pois: List[POI]
+    hotel: Optional[Hotel] = None
+    radius_km: float = 1.2
+    start_time: str = "09:00"
+    end_time: str = "19:00"
+    transport_mode: str = "walk"
